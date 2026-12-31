@@ -109,3 +109,17 @@ pnpm release major  # 主版本，次版本号和修复号归零
 脚本同步更新桌面端 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 和官网本地预览链接，创建提交和带注释的版本标签，一次性推送两者。推送失败时按终端提示核对并重试，避免重复升版。官网与本页的下载链接始终指向最近一次同时包含两端压缩包和校验文件的公开版本。[官网本地预览说明](apps/website/README.md)
 
 [技术选型与架构](技术选型与架构.md) · [Zotero 源码调研](docs/Zotero-文献管理源码调研.md) · [兼容性验证和截图](output/compatibility/README.md) · [CSL 和 citeproc 署名](apps/desktop/src/csl/credits.txt)
+
+## 致谢 · Acknowledgements
+
+特别感谢 **[Zotero](https://github.com/zotero/zotero)** 团队和社区。Paper Maker 的文献管理设计深受 Zotero 启发。同一篇文献可以归入多个文件夹，合并重复条目后，旧稿中的引用依然有效。借助 Zotero 的本机 API，你还可以[以只读方式导入已有文献库](docs/Zotero-兼容与迁移.md)。
+
+感谢 **[MinerU](https://github.com/opendatalab/MinerU)** 团队提供的文档解析工具。Paper Maker 可通过 MinerU 官方云端 API 或自建服务将论文 PDF 解析为 Markdown，供读者与原文对照阅读。
+
+也感谢以下项目的开发者和贡献者。
+
+- **[PDF.js](https://github.com/mozilla/pdf.js)**　PDF 渲染与阅读
+- **[Tiptap](https://github.com/ueberdosis/tiptap)**　富文本编辑
+- **[KaTeX](https://github.com/KaTeX/KaTeX)**　数学公式渲染
+- **[Tectonic](https://github.com/tectonic-typesetting/tectonic)**　LaTeX 编译与 PDF 排版
+- **[Citation Style Language](https://github.com/citation-style-language/styles)** 和 **[citeproc-js](https://github.com/Juris-M/citeproc-js)**　引用样式与参考文献排版
