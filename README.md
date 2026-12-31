@@ -12,7 +12,8 @@
   <a href="https://wqlttt.github.io/paper-maker/#ai">试试 AI 写作</a> ·
   <a href="https://wqlttt.github.io/paper-maker/#writing">试试自动改号</a> ·
   <a href="https://github.com/wqlttt/paper-maker/releases">下载预览版</a> ·
-  <a href="docs/使用指南.md">使用指南</a>
+  <a href="docs/使用指南.md">使用指南</a> ·
+  <a href="#许可证--license">非商业许可</a>
 </p>
 
 [![CI](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml)
@@ -109,6 +110,16 @@ pnpm release major  # 主版本，次版本号和修复号归零
 脚本同步更新桌面端 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 和官网本地预览链接，创建提交和带注释的版本标签，一次性推送两者。推送失败时按终端提示核对并重试，避免重复升版。官网与本页的下载链接始终指向最近一次同时包含两端压缩包和校验文件的公开版本。[官网本地预览说明](apps/website/README.md)
 
 [技术选型与架构](技术选型与架构.md) · [Zotero 源码调研](docs/Zotero-文献管理源码调研.md) · [兼容性验证和截图](output/compatibility/README.md) · [CSL 和 citeproc 署名](apps/desktop/src/csl/credits.txt)
+
+## 许可证 · License
+
+Paper Maker 采用 [PolyForm Noncommercial License 1.0.0](LICENSE)。**源码公开，非商业使用免费。**
+
+- **使用与修改**　欢迎出于非商业目的使用、研究和修改 Paper Maker。教育机构、公共研究机构等的使用范围见许可证中的 `Noncommercial Organizations` 条款。
+- **分享与分发**　分发软件或其修改版时，请随附许可证全文或[官方链接](https://polyformproject.org/licenses/noncommercial/1.0.0)，并保留随软件提供的所有 `Required Notice:` 声明。
+- **商业授权**　除许可证明确允许的情形外，将 Paper Maker 或其衍生版本用于商业目的前，须另行取得书面授权。可通过 [GitHub Issues](https://github.com/wqlttt/paper-maker/issues/new?title=商业授权咨询) 联系维护者。
+
+第三方组件、引用样式、图标和论文等内容仍遵循各自的许可条款。参见 [CSL 与 citeproc-js 署名和许可](apps/desktop/src/csl/credits.txt)、[Lucide 图标许可](apps/website/assets/lucide-LICENSE.txt)和[示例论文版权说明](#六篇-ai-示例)。
 
 ## 致谢 · Acknowledgements
 
