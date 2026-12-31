@@ -4,32 +4,40 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
+    paths: &site
       - 'apps/website/**'
       - 'scripts/build-site.mjs'
       - 'scripts/site.test.mjs'
+      - 'scripts/tour/**'
       - '.github/workflows/pages.yml'
       - 'output/compatibility/Zotero/AI论文.*'
+      - 'output/pdf/AI 论文/papers.json'
+      - '!**/*.md'
+  pull_request:
+    branches: [main]
+    paths: *site
   workflow_run:
-    workflows: ['CI and release']
+    workflows: ['Release']
     types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: github-pages-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
-    # Never check out or consume pull request artifacts in a privileged workflow.
+    # PRs only check the site. A version bump waits for the tag's successful release.
     if: >-
       github.repository == 'wqlttt/paper-maker' &&
-      ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' ||
-       github.event.workflow_run.event == 'push' &&
+      (github.event_name == 'pull_request' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(release): v')) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     outputs:
@@ -37,7 +45,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          # Never load the tag or artifacts of the triggering workflow.
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -63,20 +72,21 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT, 'tag='+(ready?.tag_name ?? 'pending')+'\n')
           JS
       - name: Build and verify the public files
-        if: steps.release.outputs.tag
         env:
           PUBLISHED_TAG: ${{ steps.release.outputs.tag }}
         run: |
+          node --check apps/website/site.js
+          for script in scripts/tour/*.cjs; do node --check "$script"; done
           node scripts/build-site.mjs
           node --test scripts/site.test.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: steps.release.outputs.tag
+        if: github.event_name != 'pull_request' && steps.release.outputs.tag
         with:
           path: dist/website
 
   deploy:
     needs: build
-    if: needs.build.outputs.tag
+    if: github.event_name != 'pull_request' && needs.build.outputs.tag
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:

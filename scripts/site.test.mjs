@@ -56,8 +56,15 @@ test('website works from a project subdirectory and contains no private download
 })
 
 test('only online releases have download buttons', () => {
+  const progress = 'https://github.com/wqlttt/paper-maker/actions/workflows/release.yml'
+  for (const platform of ['macOS-arm64','Windows-x64']) {
+    const target = version === 'pending' ? progress : release+'download/'+version+'/Paper-Maker-'+version.slice(1)+'-'+platform+'.zip'
+    const page = read('download/'+platform+'/index.html')
+    assert.ok(page.includes('content="0;url='+target+'"'))
+    assert.ok(page.includes('href="'+target+'"'))
+    assert.ok(hrefs.includes(target))
+  }
   if (version==='pending') {
-    assert.ok(hrefs.includes('https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml'))
     assert.ok(!hrefs.some(h=>h.startsWith(release)))
     assert.ok(!html.includes('id="quick-get"'))
     return

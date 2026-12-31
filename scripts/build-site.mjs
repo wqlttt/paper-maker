@@ -7,23 +7,17 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = path => readFileSync(join(root, path), 'utf8')
 const site = join(root, 'dist/website')
-const version = JSON.parse(read('apps/desktop/package.json')).version
-const valid = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/
-assert.match(version, valid)
-assert.equal(JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json')).version, version)
-assert.equal(read('apps/desktop/src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)?.[1], version)
-if (process.env.GITHUB_REF_TYPE === 'tag') {
-  assert.equal(process.env.GITHUB_REF_NAME, 'v' + version, 'Release tag must match all three application versions')
-}
-
-// Only a release that already has both archives and checksums goes live.
-// This also allows the development branch to advance ahead of the website.
+// Pages supplies the last complete release. Desktop version checks run in CI
+// and Release, so an in-progress desktop change cannot block a site update.
 const pending = process.env.PUBLISHED_TAG === 'pending'
-const published = pending ? 'v' + version : process.env.PUBLISHED_TAG || 'v' + version
-assert.ok(published.startsWith('v'))
-assert.match(published.slice(1), valid)
+const published = pending || !process.env.PUBLISHED_TAG
+  ? 'v' + JSON.parse(read('apps/desktop/package.json')).version
+  : process.env.PUBLISHED_TAG
+assert.match(published, /^v\d+\.\d+\.\d+(?:-[\w.-]+)?$/)
 const repository = 'https://github.com/wqlttt/paper-maker'
 const release = repository + '/releases/'
+const progress = repository + '/actions/workflows/release.yml'
+const archive = platform => release + 'download/' + published + '/Paper-Maker-' + published.slice(1) + '-' + platform + '.zip'
 const copy = (from, to) => {
   const dest = join(site, to)
   mkdirSync(dirname(dest), {recursive:true})
@@ -50,9 +44,8 @@ for (const ext of ['ris','bib','json']) {
 html = html.replaceAll(/<span class="version">v[\w.-]+<\/span>/g,'<span class="version">'+published+'</span>')
   .replace(/releases\/tag\/v[\w.-]+/g,'releases/tag/'+published)
   .replaceAll(/\.\.\/\.\.\/demo\/Paper-Maker-[\w.-]+-(Windows-x64|macOS-arm64)\.zip/g,
-    (_,platform) => release + 'download/' + published + '/Paper-Maker-' + published.slice(1) + '-' + platform + '.zip')
+    (_,platform) => archive(platform))
 if (pending) {
-  const progress = repository + '/actions/workflows/ci.yml'
   html = html.replace(/<div class="platform">[\s\S]*?(?=<button id="watch">)/,
     '<a class="primary" href="#writing">试试自动改号</a>\n          ')
     .replaceAll('桌面预览版<span class="version">','正在构建<span class="version">')
@@ -67,4 +60,14 @@ if (pending) {
 }
 assert.doesNotMatch(html, /(?:href|src)="\.\.\//)
 writeFileSync(join(site,'index.html'),html)
+// Stable README links must not point at a version whose build may still fail.
+for (const platform of ['macOS-arm64','Windows-x64']) {
+  const dir = join(site,'download',platform)
+  mkdirSync(dir,{recursive:true})
+  const url = pending ? progress : archive(platform)
+  const label = pending ? '查看构建进度' : `下载 Paper Maker ${published} · ${platform}`
+  writeFileSync(join(dir,'index.html'), `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="refresh" content="0;url=${url}">
+<title>${label}</title><a href="${url}">${label}</a></html>\n`)
+}
 console.log('Built dist/website for ' + published)

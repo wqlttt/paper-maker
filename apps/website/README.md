@@ -6,6 +6,8 @@
 
 直接打开原始 [index.html](index.html) 时，下载按钮使用工程目录中已生成的 `demo/` 压缩包。发布时脚本会切换为版本明确的 GitHub Releases 地址。官网工作流读取最近一次同时含两个压缩包及 SHA-256 校验文件的公开版本，首次发版前，演示、原文链接和题录下载正常开放，安装包入口显示构建进度。
 
+官网相关 PR 只构建和测试。官网改动推送到 `main` 或[桌面预览版发布](../../.github/workflows/release.yml)成功后才自动部署。普通桌面 CI 和手动试打包不会更新官网。构建时会生成 `download/macOS-arm64/` 和 `download/Windows-x64/` 两个固定入口，供项目 README 使用。可设置 `PUBLISHED_TAG` 为已发布标签或 `pending`，在构建和测试时模拟已有版本或尚未发版。
+
 ## 素材
 
 - [品牌标志](assets/mark.svg) 直接沿用 [桌面端原文件](../desktop/public/mark.svg)。导航、页脚和浏览器图标共用它。

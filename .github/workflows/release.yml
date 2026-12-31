@@ -1,0 +1,160 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  # Manual runs only produce temporary test archives, even when run on a tag.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
+    name: Verify version, app and website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/release.mjs --check
+      - run: node --test scripts/release.test.mjs
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/desktop/package.json
+          cache: true
+          cache_dependency_path: apps/desktop/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps/desktop
+      - run: pnpm test
+        working-directory: apps/desktop
+      - run: pnpm build
+        working-directory: apps/desktop
+      - name: Check public website, samples and version
+        run: |
+          node --check apps/website/site.js
+          for script in scripts/tour/*.cjs; do node --check "$script"; done
+          node scripts/build-site.mjs
+          node --test scripts/site.test.mjs
+          node scripts/check-ui.mjs
+
+  desktop:
+    needs: check
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Intel-hosted macOS can build arm64 with Xcode without an arm64 runner slot.
+          - os: macos-15-intel
+            platform: macOS-arm64
+            target: aarch64-apple-darwin
+            command: package:mac
+          - os: windows-2025
+            platform: Windows-x64
+            command: package:win
+    env:
+      # Keep the deployment target independent of the runner's macOS version.
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/desktop/package.json
+          cache: true
+          cache_dependency_path: apps/desktop/pnpm-lock.yaml
+      - name: Use stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -vV
+      - name: Install the Apple Silicon compilation target
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri
+          shared-key: paper-maker-${{ matrix.platform }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: pnpm install --frozen-lockfile
+      - name: Build and verify portable archive
+        env:
+          PAPER_MAKER_MAC_TARGET: ${{ matrix.target }}
+        run: pnpm run ${{ matrix.command }}
+      - name: Run native and loopback tests
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml -- --include-ignored --skip compile_offline --skip check_public_pdfs --skip check_pdf_download
+      - name: Verify lockfiles stayed unchanged
+        run: git diff --exit-code -- pnpm-lock.yaml src-tauri/Cargo.lock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-${{ matrix.platform }}
+          path: demo/Paper-Maker-*-${{ matrix.platform }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
+    needs: [check, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: preview-*
+          path: packages
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Publish verified archives together
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mac="Paper-Maker-$version-macOS-arm64.zip"
+          win="Paper-Maker-$version-Windows-x64.zip"
+          unzip -tq "$mac"
+          unzip -tq "$win"
+          unzip -Z1 "$mac" | grep -Fx 'Paper Maker.app/Contents/MacOS/paper-maker'
+          unzip -Z1 "$win" | grep -Fx 'Paper Maker.exe'
+          sha256sum "$mac" "$win" > SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          [官网](https://wqlttt.github.io/paper-maker/) · [88 秒实录](https://wqlttt.github.io/paper-maker/#tour) · [试试 AI 写作](https://wqlttt.github.io/paper-maker/#ai) · [使用指南](https://github.com/wqlttt/paper-maker/blob/main/docs/使用指南.md) · [六篇示例论文](https://wqlttt.github.io/paper-maker/#papers)
+
+          ### 安装和体验
+
+          - **macOS** 适用于 Apple 芯片与 macOS 15 及以上。解压后打开 Paper Maker.app。使用本地临时签名，未经 Apple 公证。
+          - **Windows** 适用于 Windows 11 x64，需要 WebView2 Runtime。解压后打开 Paper Maker.exe。便携版尚未签名。
+          - **体验样稿** 打开「文献库 → 导入 → 导入 AI 示例」，确认后按需从 arXiv 下载 PDF。导入全部六篇后即可使用英文排版样稿。
+          - **使用自己的接口** 模型和 MinerU 可选配。云端解析会上传选中的 PDF，请先确认有权上传，并备份重要资料。
+
+          ### SHA-256
+          NOTES
+          sed 's/^/    /' SHA256SUMS.txt >> notes.md
+          gh release create "$GITHUB_REF_NAME" "$mac" "$win" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Paper Maker $GITHUB_REF_NAME · 桌面预览版" --notes-file notes.md --generate-notes

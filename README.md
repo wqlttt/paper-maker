@@ -15,7 +15,8 @@
   <a href="docs/使用指南.md">使用指南</a>
 </p>
 
-[![CI and release](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml)
+[![CI](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/ci.yml)
+[![Release](https://github.com/wqlttt/paper-maker/actions/workflows/release.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/release.yml)
 [![Website](https://github.com/wqlttt/paper-maker/actions/workflows/pages.yml/badge.svg)](https://github.com/wqlttt/paper-maker/actions/workflows/pages.yml)
 
 [![Paper Maker 文献库、文件树与附件详情](apps/website/assets/library.webp)](https://wqlttt.github.io/paper-maker/#tour)
@@ -24,8 +25,8 @@
 
 | 平台 | 系统要求 | 使用方法 |
 | --- | --- | --- |
-| [macOS 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.2.0/Paper-Maker-0.2.0-macOS-arm64.zip) | Apple 芯片，macOS 15 及以上 | 解压后打开 Paper Maker.app。本地签名，未经 Apple 公证 |
-| [Windows 预览版](https://github.com/wqlttt/paper-maker/releases/download/v0.2.0/Paper-Maker-0.2.0-Windows-x64.zip) | Windows 11 x64，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 解压后运行 Paper Maker.exe。便携版尚未签名 |
+| [macOS 预览版](https://wqlttt.github.io/paper-maker/download/macOS-arm64/) | Apple 芯片，macOS 15 及以上 | 解压后打开 Paper Maker.app。本地签名，未经 Apple 公证 |
+| [Windows 预览版](https://wqlttt.github.io/paper-maker/download/Windows-x64/) | Windows 11 x64，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 解压后运行 Paper Maker.exe。便携版尚未签名 |
 
 可在[版本页](https://github.com/wqlttt/paper-maker/releases)查阅发布说明和 SHA-256 校验值。预览期间请保留原始文献，定期导出重要稿件。
 
@@ -86,8 +87,25 @@ node scripts/check-ui.mjs --desktop
 
 ## 构建与发布
 
-- [CI 和发布](.github/workflows/ci.yml) 在拉取请求和桌面代码更新时检查类型、测试、官网交互和两端原生代码。将桌面改动推送到 main 会额外构建 macOS arm64 和 Windows x64 便携包。
-- 打版本标签前，同步更新 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 和本页下载链接。推送对应的 `vX.Y.Z` 标签后，两端验证全部通过才会发布 GitHub 预览版和 SHA-256 文件。
-- [官网工作流](.github/workflows/pages.yml) 在官网更新或发布成功后从 main 部署 [GitHub Pages](https://wqlttt.github.io/paper-maker/)。只链接同时具备两个压缩包和校验文件的公开版本。[本地预览说明](apps/website/README.md)
+| 改动 | GitHub Actions 会做什么 |
+| --- | --- |
+| 仅更新 README 或文档 | 跳过构建和部署 |
+| 桌面代码、打包脚本或发版工具 | [CI](.github/workflows/ci.yml) 在 Linux 检查版本和类型，运行单元测试与发版脚本测试 |
+| 官网页面、视频、题录或录制脚本 | [Website](.github/workflows/pages.yml) 构建和测试官网，推送到 `main` 后部署到 [GitHub Pages](https://wqlttt.github.io/paper-maker/) |
+| 新建并推送 `vX.Y.Z` 标签 | [Release](.github/workflows/release.yml) 核对版本，执行完整检查，构建 macOS arm64 和 Windows x64 便携包，发布预览版和 SHA-256 文件。成功后官网自动更新下载地址 |
+
+面向 `main` 的 PR 按改动范围检查，不部署、不打包。混合改动和两边共用的样例会触发两组检查。仅改版本字段不会发布。需要临时测试包时，在 [Actions → Release](https://github.com/wqlttt/paper-maker/actions/workflows/release.yml) 选择 **Run workflow**，双端构建产物保留 7 天，不创建公开版本，也不更新官网。
+
+### 发布桌面预览版
+
+在仓库根目录运行 `pnpm release patch --dry-run` 可预览版本和文件清单。正式发版前先提交并推送日常改动，保持本地 `main` 与 `origin/main` 一致且工作区干净。根据发布范围**只选一条**命令执行。
+
+```sh
+pnpm release patch  # 修复版本
+pnpm release minor  # 功能版本，修复号归零
+pnpm release major  # 主版本，次版本号和修复号归零
+```
+
+脚本同步更新桌面端 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 和官网本地预览链接，创建提交和带注释的版本标签，一次性推送两者。推送失败时按终端提示核对并重试，避免重复升版。官网与本页的下载链接始终指向最近一次同时包含两端压缩包和校验文件的公开版本。[官网本地预览说明](apps/website/README.md)
 
 [技术选型与架构](技术选型与架构.md) · [Zotero 源码调研](docs/Zotero-文献管理源码调研.md) · [兼容性验证和截图](output/compatibility/README.md) · [CSL 和 citeproc 署名](apps/desktop/src/csl/credits.txt)
